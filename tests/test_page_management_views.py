@@ -18,6 +18,7 @@ from tests.helpers import (
     assert_not_syncing,
     assert_stopped,
     assert_syncing,
+    create_untracked_page,
     give_page_permissions,
     give_submit_translation_permission,
     listed_locale_names,
@@ -44,11 +45,6 @@ def segmented_page(home_page, locale_en):
     )
     home_page.add_child(instance=page)
     return page
-
-
-def create_untracked_page(page, locale, **kwargs):
-    """A page in another locale, made outside wagtail-localize's workflow."""
-    return page.copy_for_translation(locale, copy_parents=True, **kwargs)
 
 
 def source_of(page):
@@ -84,6 +80,10 @@ def translate_via_sibling_source(page, locale_fr, enabled):
         )
     )
     return "French"
+
+
+def upload_po_files_url(page):
+    return reverse("wagtail_localize_dashboard:upload_po_files", args=(page.pk,))
 
 
 def header_action_html(action_label, action_url, action_icon):
@@ -368,13 +368,60 @@ class TestPageManagementView:
         assert sync_translations_url not in content
         assert sync_translations_label not in content
 
+    def test_upload_po_files_header_button(
+        self, get_content, test_page_with_translations
+    ):
+        upload_action = header_action_html(
+            "Upload PO files",
+            upload_po_files_url(test_page_with_translations),
+            "upload",
+        )
+
+        content = get_content()
+
+        assertInHTML(upload_action, content)
+
+    @pytest.mark.parametrize(
+        "locales_with_untracked_pages",
+        [[], ["de"]],
+        ids=["no-translations", "only-untracked-pages"],
+    )
+    def test_upload_po_files_header_button_requires_a_translation(
+        self, admin_client, locale_de, locales_with_untracked_pages, test_page
+    ):
+        for code in locales_with_untracked_pages:
+            create_untracked_page(test_page, Locale.objects.get(language_code=code))
+
+        content = admin_client.get(self.url(test_page)).content.decode()
+
+        assert "Upload PO files" not in content
+
+    def test_upload_po_files_header_button_shown_for_translation_without_page(
+        self, admin_client, locale_fr, test_page
+    ):
+        source, _ = TranslationSource.get_or_create_from_instance(test_page)
+        Translation.objects.create(source=source, target_locale=locale_fr)
+        upload_action = header_action_html(
+            "Upload PO files", upload_po_files_url(test_page), "upload"
+        )
+
+        content = admin_client.get(self.url(test_page)).content.decode()
+
+        assertInHTML(upload_action, content)
+
     def test_shows_bulk_action_controls(self, get_content):
         content = get_content()
 
         assert "data-bulk-action-select-all-checkbox" in content
         assert 'data-bulk-action-footer="TRANSLATION"' in content
         positions = []
-        for action in ("publish", "unpublish", "stop_syncing", "restart_syncing"):
+        for action in (
+            "publish",
+            "unpublish",
+            "download_po_files",
+            "stop_syncing",
+            "restart_syncing",
+        ):
             url = reverse(
                 "wagtail_bulk_action", args=("wagtail_localize", "translation", action)
             )

@@ -7,6 +7,7 @@ from bs4 import BeautifulSoup
 from django.conf import settings
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.messages import get_messages
 from django.db import transaction
 from wagtail.models import GroupPagePermission, Locale, Page, Site
 from wagtail_localize.models import (
@@ -260,3 +261,22 @@ def assert_not_syncing(cell, reason):
 
 def assert_stopped(cell):
     assert_not_syncing(cell, STOPPED)
+
+
+def create_untracked_page(page, locale, **kwargs):
+    """A page in another locale, made outside wagtail-localize's workflow."""
+    return page.copy_for_translation(locale, copy_parents=True, **kwargs)
+
+
+def messages_of(response):
+    return [str(m) for m in get_messages(response.wsgi_request)]
+
+
+def create_sibling_translation(page, from_locale, to_locale):
+    """A translation from page's from_locale version into to_locale, with a page."""
+    source, __ = TranslationSource.get_or_create_from_instance(
+        target_of(page, from_locale)
+    )
+    translation = Translation.objects.create(source=source, target_locale=to_locale)
+    publish(translation)
+    return translation

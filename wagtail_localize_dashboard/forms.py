@@ -126,3 +126,23 @@ class SnippetProgressFilterForm(ProgressFilterForm):
                 label=_("Snippet Type"),
                 widget=forms.Select(attrs={"class": "w-field__input"}),
             )
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("widget", MultipleFileInput())
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        if not data:
+            return super().clean(data, initial)  # "This field is required."
+        return [super(MultipleFileField, self).clean(d, initial) for d in data]
+
+
+class PoFilesUploadForm(forms.Form):
+    # Empty files are allowed: they are skipped as unmatched, not a form error.
+    files = MultipleFileField(label=_("PO files"), allow_empty_file=True)

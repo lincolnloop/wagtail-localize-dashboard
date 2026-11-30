@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 18:21-0500\n"
+"POT-Creation-Date: 2026-11-27 18:33-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -55,6 +55,9 @@ msgid "All"
 msgstr ""
 
 msgid "Snippet Type"
+msgstr ""
+
+msgid "PO files"
 msgstr ""
 
 msgid "Rebuild translation progress cache for pages and tracked snippets"
@@ -308,6 +311,9 @@ msgstr ""
 msgid "Sync translated pages"
 msgstr ""
 
+msgid "Upload PO files"
+msgstr ""
+
 msgid "Manual"
 msgstr ""
 
@@ -470,6 +476,50 @@ msgstr[1] ""
 #, python-format
 msgid "%(count)d translation has restarted syncing"
 msgid_plural "%(count)d translations have restarted syncing"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Download PO files"
+msgstr ""
+
+msgid "Download PO files for selected translations"
+msgstr ""
+
+msgid "None of the selected translations can be downloaded."
+msgstr ""
+
+msgid "Upload"
+msgstr ""
+
+msgid "Uploading…"
+msgstr ""
+
+#, python-format
+msgid "%(count)d PO file has been imported"
+msgid_plural "%(count)d PO files have been imported"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "No translations were imported."
+msgstr ""
+
+msgid "Skipped files that don't match a translation of this page"
+msgstr ""
+
+msgid "Skipped files with a duplicate translation ID"
+msgstr ""
+
+msgid "Skipped files for translations that aren't syncing"
+msgstr ""
+
+msgid "Skipped files you don't have permission to edit"
+msgstr ""
+
+#, python-format
+msgid ""
+"%(count)d entry did not match this page's current content and was ignored"
+msgid_plural ""
+"%(count)d entries did not match this page's current content and were ignored"
 msgstr[0] ""
 msgstr[1] ""
 

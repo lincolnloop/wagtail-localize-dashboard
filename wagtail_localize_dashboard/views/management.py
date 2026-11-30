@@ -40,6 +40,12 @@ def get_target_page(translation):
     ).first()
 
 
+def can_edit_translation(user, translation):
+    """Whether the translated page exists and the user can edit it."""
+    page = get_target_page(translation)
+    return page is not None and page.permissions_for_user(user).can_edit()
+
+
 def progress_html(done, total):
     percent = int(done / total * 100) if total else 100
     if percent == 100:
@@ -65,20 +71,11 @@ class TranslationCheckboxColumn(tables.BulkActionsCheckboxColumn):
         return super().render_cell_html(instance, parent_context)
 
 
-@method_decorator(never_cache, name="dispatch")
-class PageTranslationsManageView(BaseObjectMixin, BaseListingView):
+class PageTranslationsAccessMixin(BaseObjectMixin):
+    """A page's translations, for users who can translate and edit the page."""
+
     model = Page
-    paginate_by = None
-    template_name = "wagtail_localize_dashboard/manage.html"
-    page_title = gettext_lazy("Manage Translations")
-    breadcrumbs_items = BaseListingView.breadcrumbs_items + [
-        {
-            "url": reverse_lazy("wagtail_localize_dashboard:dashboard"),
-            "label": gettext_lazy("Translations"),
-        }
-    ]
-    header_icon = "wagtail-localize-language"
-    no_results_message = gettext_lazy("This page has no translations yet.")
+    url_name = None  # redirect target for translated pages and aliases
 
     def setup(self, request, *args, **kwargs):
         super().setup(request, *args, **kwargs)
@@ -94,9 +91,7 @@ class PageTranslationsManageView(BaseObjectMixin, BaseListingView):
                 .first()
             )
             if original.pk != self.object.pk:
-                return redirect(
-                    "wagtail_localize_dashboard:manage_translations", original.pk
-                )
+                return redirect(self.url_name, original.pk)
         user = request.user
         if not (
             user.has_perm("wagtail_localize.submit_translation")
@@ -105,6 +100,31 @@ class PageTranslationsManageView(BaseObjectMixin, BaseListingView):
             # Not raised: Wagtail's admin would turn it into a redirect home.
             return permission_denied(request, PermissionDenied())
         return super().dispatch(request, *args, **kwargs)
+
+    def get_translation_queryset(self):
+        return (
+            # Every source for the page, so translations of translations are listed.
+            Translation.objects.filter(source__object_id=self.object.translation_key)
+            .exclude(target_locale_id=self.object.locale_id)
+            .select_related("source", "target_locale")
+            .order_by("target_locale__language_code")
+        )
+
+
+@method_decorator(never_cache, name="dispatch")
+class PageTranslationsManageView(PageTranslationsAccessMixin, BaseListingView):
+    url_name = "wagtail_localize_dashboard:manage_translations"
+    paginate_by = None
+    template_name = "wagtail_localize_dashboard/manage.html"
+    page_title = gettext_lazy("Manage Translations")
+    breadcrumbs_items = BaseListingView.breadcrumbs_items + [
+        {
+            "url": reverse_lazy("wagtail_localize_dashboard:dashboard"),
+            "label": gettext_lazy("Translations"),
+        }
+    ]
+    header_icon = "wagtail-localize-language"
+    no_results_message = gettext_lazy("This page has no translations yet.")
 
     def get_page_subtitle(self):
         return self.object.get_admin_display_title()
@@ -149,16 +169,17 @@ class PageTranslationsManageView(BaseObjectMixin, BaseListingView):
                     icon_name="resubmit",
                 )
             )
+        if self.get_translation_queryset().exists():
+            buttons.append(
+                HeaderButton(
+                    label=_("Upload PO files"),
+                    url=reverse(
+                        "wagtail_localize_dashboard:upload_po_files", args=(page.pk,)
+                    ),
+                    icon_name="upload",
+                )
+            )
         return buttons
-
-    def get_translation_queryset(self):
-        return (
-            # Every source for the page, so translations of translations are listed.
-            Translation.objects.filter(source__object_id=self.object.translation_key)
-            .exclude(target_locale_id=self.object.locale_id)
-            .select_related("source", "target_locale")
-            .order_by("target_locale__language_code")
-        )
 
     def get_untracked_page_queryset(self, translations):
         """Pages in other locales made outside wagtail-localize's workflow."""
@@ -494,7 +515,7 @@ class StopSyncingTranslationBulkAction(SyncingTranslationBulkAction):
     display_name = gettext_lazy("Stop syncing")
     action_type = "stop_syncing"
     aria_label = gettext_lazy("Stop syncing selected translations")
-    action_priority = 30
+    action_priority = 40
     action_button_text = gettext_lazy("Yes, stop syncing")
     no_action_button_text = gettext_lazy("No, keep syncing")
     no_access_text = gettext_lazy(
@@ -526,7 +547,7 @@ class RestartSyncingTranslationBulkAction(SyncingTranslationBulkAction):
     display_name = gettext_lazy("Restart syncing")
     action_type = "restart_syncing"
     aria_label = gettext_lazy("Restart syncing selected translations")
-    action_priority = 40
+    action_priority = 50
     action_button_text = gettext_lazy("Yes, restart syncing")
     no_action_button_text = gettext_lazy("No, don't restart syncing")
     no_access_text = gettext_lazy(

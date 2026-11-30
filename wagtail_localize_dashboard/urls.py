@@ -4,6 +4,7 @@ from django.urls import path
 
 from .views import (
     PageTranslationsManageView,
+    PageTranslationsUploadPoView,
     ProgressDashboardView,
     SnippetProgressDashboardView,
 )
@@ -17,5 +18,10 @@ urlpatterns = [
         "manage/pages/<int:pk>/",
         PageTranslationsManageView.as_view(),
         name="manage_translations",
+    ),
+    path(
+        "manage/pages/<int:pk>/upload-po/",
+        PageTranslationsUploadPoView.as_view(),
+        name="upload_po_files",
     ),
 ]
