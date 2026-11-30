@@ -6,7 +6,8 @@ This is an example Django/Wagtail project demonstrating the wagtail-localize-das
 
 - Multi-language Wagtail site with support for 40 locales
 - Translatable page models with various field types
-- Translation dashboard showing progress for all pages
+- A seeded example: twelve source pages and five snippets, each left in a
+  different translation state, so every dashboard feature is visible at once
 - Automatic cache updates when translations are saved
 - Filtering by language and search functionality
 - **Large-scale testing**: Generate 1000 pages with 40 locales (40,000 total pages)
@@ -26,11 +27,19 @@ pip install -r requirements.txt
 ```
 
 This will:
+- Offer to delete an existing `db.sqlite3` first (answer anything but `y` and it
+  exits without touching the database)
 - Run database migrations
 - Create a superuser (admin/admin)
-- Set up locales (English, German, Spanish)
-- Create sample pages
-- Build translation progress cache
+- Create the five core locales (English, German, Spanish, French, Italian)
+- Seed twelve source pages and five snippets, each in a distinct translation
+  state, and print a list of what to look at
+- Build the translation progress cache
+
+The whole script takes well under a minute. The seed does not clean up after
+a previous run, which is why the script offers to delete the database instead;
+running `setup_demo` on its own against a populated database stops with an
+error rather than half-seeding it.
 
 ### 3. Start the Development Server
 
@@ -46,14 +55,50 @@ python manage.py runserver
 
 ## What to Try
 
-1. **View the Dashboard**: Navigate to "Translations" in the Wagtail admin menu
-2. **Create a Translation**:
-   - Go to a page in the admin
-   - Use Wagtail Localize to create a translation
-   - Watch the dashboard update automatically
-3. **Filter Results**: Use the search and filter options in the dashboard
-4. **View Progress**: See color-coded translation status (green=100%, yellow=80-99%, red=<80%)
-5. **Manage Translations**: Click the "Manage Translations" page action to view detailed translation info with bulk actions
+`setup_demo` prints the full list when it runs. Each page below is named after
+the one state it demonstrates.
+
+### On the page dashboard (`/admin/translations/`)
+
+- **The colour bands.** Rows 1 to 4 cover all three: green at 100%, amber at
+  80-99%, red below 80% (including 0%). Each badge is one locale.
+- **The `(N% live)` badge.** Row 2 is fully translated but only half of it was
+  pushed to the live page, so its German badge carries a `(N% live)` suffix.
+- **"Exists in language".** This filters *rows*. "Core languages" keeps only
+  pages that exist in **every** locale listed in
+  `WAGTAIL_LOCALIZE_DASHBOARD_CORE_LANGUAGES` — row 1 is the one page seeded
+  into all five, so it is the only result.
+- **"Show languages".** This filters *columns*. The "Spanish languages" option
+  comes from `WAGTAIL_LOCALIZE_DASHBOARD_COLUMN_FILTER_OPTIONS`.
+
+### In Manage Translations (page action menu, or the dashboard row)
+
+- **"Not created yet"** - row 6. The page was submitted for translation but
+  the target page has never been created.
+- **"(alias)"** - row 7. The German page is a Wagtail alias of the English one.
+- **"Never synced: created outside the translation workflow"** - row 8. A
+  German page exists but wagtail-localize does not know about it.
+- **"Syncing was stopped"** - row 9, plus the "Restart syncing" bulk action.
+- **"Translated via"** - row 10. German was translated by a tool ("Demo MT"),
+  Spanish by a person ("Manual").
+- **Page status** - row 11 is a draft target, row 12 is live with unpublished
+  changes. This column reflects the *target* page; the Status column on the
+  main dashboard reports the source page instead, so it stays live.
+
+### On the snippet dashboard (`/admin/translations/snippets/`)
+
+- **Navigation menus** - one fully translated, one half translated, one
+  untranslated. `NavigationMenu` has no draft/live workflow, so its Status
+  column stays empty.
+- **Site alerts** - one published translation and one saved as a draft.
+  `SiteAlert` uses `DraftStateMixin`, so the draft translation is marked with a
+  draft icon on its badge. (The Status column reports the *source* snippet,
+  which stays live in both cases.)
+
+### Then change something
+
+Edit a translation in Wagtail Localize and reload the dashboard - the cached
+progress is updated by signals, so the badge moves without any manual rebuild.
 
 ## Project Structure
 
@@ -123,7 +168,8 @@ The example project now supports testing with **1000 pages** across **40 locales
 
 ### Available Commands
 
-- `setup_demo` - Create basic demo site with superuser and sample pages
+- `setup_demo` - Create the example demo site: superuser, five core locales,
+  twelve source pages and five snippets, each in a distinct translation state
 - `setup_locales` - Create all 40 configured locales in the database
 - `generate_pages` - Generate many pages for performance testing
   - `--pages N` - Number of pages to create (default: 1000)
@@ -150,9 +196,10 @@ See [TESTING_LARGE_SCALE.md](TESTING_LARGE_SCALE.md) for comprehensive informati
 To reset the database and start fresh:
 
 ```bash
-rm db.sqlite3
 ./setup.sh
 ```
+
+The script notices the existing `db.sqlite3` and asks before deleting it.
 
 Or for large-scale testing:
 

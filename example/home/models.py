@@ -144,11 +144,20 @@ class NavigationMenu(TranslatableMixin, models.Model):
 
     Demonstrates how non-DraftStateMixin snippets appear in the snippet
     dashboard with an empty Status column.
+
+    It deliberately has *two* translatable fields. With only one, a snippet's
+    progress could only ever be 0% or 100%.
     """
 
     title = models.CharField(max_length=255)
 
-    panels = [FieldPanel("title")]
+    cta_label = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Label for the menu's call-to-action link.",
+    )
+
+    panels = [FieldPanel("title"), FieldPanel("cta_label")]
 
     class Meta(TranslatableMixin.Meta):
         verbose_name = "Navigation Menu"
