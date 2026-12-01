@@ -503,6 +503,9 @@ msgstr[1] ""
 msgid "No translations were imported."
 msgstr ""
 
+msgid "Skipped files that aren't valid PO files"
+msgstr ""
+
 msgid "Skipped files that don't match a translation of this page"
 msgstr ""
 

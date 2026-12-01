@@ -1,4 +1,6 @@
+import io
 import uuid
+import zipfile
 
 import polib
 import pytest
@@ -22,6 +24,7 @@ from tests.helpers import (
 from wagtail_localize_dashboard.models import TranslationProgress
 
 NO_IMPORT = "No translations were imported."
+INVALID = "Skipped files that aren't valid PO files"
 UNMATCHED = "Skipped files that don't match a translation of this page"
 DUPLICATE = "Skipped files with a duplicate translation ID"
 NOT_SYNCING = "Skipped files for translations that aren't syncing"
@@ -207,6 +210,7 @@ def test_shows_form_for_uploading_multiple_files(
     file_input = form.select_one('input[type="file"]')
     assert file_input["name"] == "files"
     assert file_input.has_attr("multiple")
+    assert file_input["accept"] == ".po"
     assert form.select_one('input[name="csrfmiddlewaretoken"]')
     assert form.select_one('[type="submit"]')
 
@@ -349,10 +353,6 @@ def test_import_updates_dashboard_translation_progress(
 # Skipping
 
 
-def invalid_po_file(translations, tmp_path):
-    return raw_upload("x.po", b"\xff\xfe not a po file")
-
-
 def empty_file(translations, tmp_path):
     return raw_upload("x.po", b"")
 
@@ -379,29 +379,19 @@ def po_for_another_pages_translation(translations, tmp_path):
     return po_upload(other_translation, name="x.po")
 
 
-def filesystem_path_to_po(translations, tmp_path):
-    path = tmp_path / "de.po"
-    translated_po(translations["de"]).save(str(path))
-    return raw_upload("x.po", str(path).encode())
-
-
 @pytest.mark.parametrize(
     "make_file",
     [
-        invalid_po_file,
         empty_file,
         po_without_translation_header,
         po_with_unknown_translation_id,
         po_for_another_pages_translation,
-        filesystem_path_to_po,
     ],
     ids=[
-        "invalid-po",
         "empty-file",
         "missing-header",
         "unknown-translation-id",
         "other-page-translation",
-        "filesystem-path-content",
     ],
 )
 def test_unmatched_file_is_skipped(
@@ -411,6 +401,42 @@ def test_unmatched_file_is_skipped(
 
     assert response.status_code == 302
     assert messages_of(response) == [NO_IMPORT, f"{UNMATCHED}: x.po"]
+    assert not StringTranslation.objects.exists()
+
+
+def zip_file():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("de.po", 'msgid ""\nmsgstr ""\n')
+    return raw_upload("x.zip", buffer.getvalue())
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        raw_upload("x.zip", b"\xff\xfe not a po file"),
+        raw_upload("x.zip", b'msgid "a"\nfoo bar\n'),
+        zip_file(),
+    ],
+    ids=["undecodable", "syntax-error", "zip"],
+)
+def test_invalid_file_is_skipped(admin_client, file, translations, upload):
+    response = upload(admin_client, file)
+
+    assert response.status_code == 302
+    assert messages_of(response) == [NO_IMPORT, f"{INVALID}: x.zip"]
+    assert not StringTranslation.objects.exists()
+
+
+def test_file_containing_a_path_to_a_po_file_is_not_read_from_that_path(
+    admin_client, tmp_path, translations, upload
+):
+    path = tmp_path / "de.po"
+    translated_po(translations["de"]).save(str(path))
+
+    response = upload(admin_client, raw_upload("x.po", str(path).encode()))
+
+    assert messages_of(response) == [NO_IMPORT, f"{INVALID}: x.po"]
     assert not StringTranslation.objects.exists()
 
 
@@ -494,6 +520,7 @@ def test_messages_order_with_every_outcome(admin_client, translations, upload):
         admin_client,
         po_upload(translations["de"], extra_entries=[unknown_string_entry()]),
         raw_upload("x.po", b"not a po file"),
+        raw_upload("y.po", b""),
         po_upload(translations["es"], name="es-1.po"),
         po_upload(translations["es"], name="es-2.po"),
         po_upload(translations["fr"]),
@@ -501,7 +528,8 @@ def test_messages_order_with_every_outcome(admin_client, translations, upload):
 
     assert messages_of(response) == [
         "1 PO file has been imported",
-        f"{UNMATCHED}: x.po",
+        f"{INVALID}: x.po",
+        f"{UNMATCHED}: y.po",
         f"{DUPLICATE}: es-1.po, es-2.po",
         f"{NO_PERMISSION}: fr.po",
         "1 entry did not match this page's current content and was ignored",
@@ -513,8 +541,8 @@ def test_skipped_filenames_are_listed_in_upload_order(
 ):
     response = upload(
         admin_client,
-        raw_upload("b.po", b"not a po file"),
-        raw_upload("a.po", b"not a po file"),
+        raw_upload("b.po", b""),
+        raw_upload("a.po", b""),
     )
 
     assert messages_of(response) == [NO_IMPORT, f"{UNMATCHED}: b.po, a.po"]

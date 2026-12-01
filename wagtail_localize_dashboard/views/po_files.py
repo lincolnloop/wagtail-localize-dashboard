@@ -140,16 +140,16 @@ class PageTranslationsUploadPoView(
         user = self.request.user
         by_uuid = {str(t.uuid): t for t in self.get_translation_queryset()}
 
-        parsed = []
+        invalid, parsed = [], []
         for uploaded_file in form.cleaned_data["files"]:
             try:
                 po = read_po(uploaded_file)
-            except (OSError, UnicodeDecodeError):
-                po, translation = None, None
-            else:
-                translation = by_uuid.get(
-                    po.metadata.get("X-WagtailLocalize-TranslationID")
-                )
+            except (OSError, UnicodeDecodeError):  # polib's parse errors
+                invalid.append(uploaded_file.name)
+                continue
+            translation = by_uuid.get(
+                po.metadata.get("X-WagtailLocalize-TranslationID")
+            )
             parsed.append((uploaded_file.name, po, translation))
 
         # Only matched files count, so unmatched takes precedence over duplicate.
@@ -192,6 +192,7 @@ class PageTranslationsUploadPoView(
         else:
             messages.error(request, _("No translations were imported."))
         for names, text in (
+            (invalid, _("Skipped files that aren't valid PO files")),
             (unmatched, _("Skipped files that don't match a translation of this page")),
             (duplicate, _("Skipped files with a duplicate translation ID")),
             (not_syncing, _("Skipped files for translations that aren't syncing")),

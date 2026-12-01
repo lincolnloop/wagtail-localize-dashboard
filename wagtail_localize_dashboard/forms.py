@@ -145,4 +145,8 @@ class MultipleFileField(forms.FileField):
 
 class PoFilesUploadForm(forms.Form):
     # Empty files are allowed: they are skipped as unmatched, not a form error.
-    files = MultipleFileField(label=_("PO files"), allow_empty_file=True)
+    files = MultipleFileField(
+        label=_("PO files"),
+        allow_empty_file=True,
+        widget=MultipleFileInput(attrs={"accept": ".po"}),
+    )

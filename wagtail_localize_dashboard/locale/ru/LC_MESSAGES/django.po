@@ -548,6 +548,9 @@ msgstr[3] "Импортировано %(count)d PO-файла"
 msgid "No translations were imported."
 msgstr "Переводы не были импортированы."
 
+msgid "Skipped files that aren't valid PO files"
+msgstr "Пропущены файлы, не являющиеся корректными файлами PO"
+
 msgid "Skipped files that don't match a translation of this page"
 msgstr "Пропущены файлы, не соответствующие переводу этой страницы"
 

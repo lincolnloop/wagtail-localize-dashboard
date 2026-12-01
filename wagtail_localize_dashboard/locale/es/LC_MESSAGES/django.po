@@ -538,6 +538,9 @@ msgstr[2] "Se han importado %(count)d archivos PO"
 msgid "No translations were imported."
 msgstr "No se importó ninguna traducción."
 
+msgid "Skipped files that aren't valid PO files"
+msgstr "Archivos omitidos que no son archivos PO válidos"
+
 msgid "Skipped files that don't match a translation of this page"
 msgstr "Archivos omitidos que no corresponden a una traducción de esta página"
 
