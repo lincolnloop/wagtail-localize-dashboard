@@ -138,9 +138,11 @@ The translation management view for a page shows:
   - Publish status
   - Whether each translation is syncing with its source
   - How segments were translated
-- Bulk actions on translations: publish, unpublish, stop syncing, and restart
-  syncing
-- Actions to sync translations and translate into additional locales
+- Bulk actions on translations: publish, unpublish, download PO files (as a
+  ZIP), stop syncing, and restart syncing
+- Actions to sync translations, translate into additional locales, and upload
+  PO files to import translations (each file is matched to a translation by its
+  `X-WagtailLocalize-TranslationID` header)
 
 ### Management Commands
 

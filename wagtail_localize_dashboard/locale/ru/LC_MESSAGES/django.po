@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: wagtail-localize-dashboard 0.4.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 18:21-0500\n"
+"POT-Creation-Date: 2026-11-27 18:33-0500\n"
 "PO-Revision-Date: 2026-04-17 15:26+0000\n"
 "Last-Translator: \n"
 "Language-Team: Russian\n"
@@ -14,9 +14,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || "
-"(n%100>=11 && n%100<=14)? 2 : 3);\n"
+"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);\n"
 
 msgid "Wagtail Localize Dashboard"
 msgstr "Панель локализации Wagtail"
@@ -56,6 +54,9 @@ msgstr "Все"
 
 msgid "Snippet Type"
 msgstr "Тип фрагмента"
+
+msgid "PO files"
+msgstr "PO-файлы"
 
 msgid "Rebuild translation progress cache for pages and tracked snippets"
 msgstr ""
@@ -319,6 +320,9 @@ msgstr "Перевести"
 msgid "Sync translated pages"
 msgstr "Синхронизировать переведенные страницы"
 
+msgid "Upload PO files"
+msgstr "Загрузить PO-файлы"
+
 msgid "Manual"
 msgstr "ручной"
 
@@ -491,8 +495,8 @@ msgid ""
 "it is published."
 msgid_plural ""
 "Restart syncing these locales? They will open in the translation editor "
-"again, and edits made to them while they were not syncing may be replaced "
-"the next time they are published."
+"again, and edits made to them while they were not syncing may be replaced the"
+" next time they are published."
 msgstr[0] ""
 "Возобновить синхронизацию этого языка? Он снова откроется в редакторе "
 "переводов, и правки, внесённые в него, пока он не синхронизировался, могут "
@@ -517,6 +521,65 @@ msgstr[0] "Синхронизация %(count)d перевода возобно�
 msgstr[1] "Синхронизация %(count)d переводов возобновлена"
 msgstr[2] "Синхронизация %(count)d переводов возобновлена"
 msgstr[3] "Синхронизация %(count)d перевода возобновлена"
+
+msgid "Download PO files"
+msgstr "Скачать PO-файлы"
+
+msgid "Download PO files for selected translations"
+msgstr "Скачать PO-файлы выбранных переводов"
+
+msgid "None of the selected translations can be downloaded."
+msgstr "Ни один из выбранных переводов нельзя скачать."
+
+msgid "Upload"
+msgstr "Загрузить"
+
+msgid "Uploading…"
+msgstr "Загрузка…"
+
+#, python-format
+msgid "%(count)d PO file has been imported"
+msgid_plural "%(count)d PO files have been imported"
+msgstr[0] "Импортирован %(count)d PO-файл"
+msgstr[1] "Импортировано %(count)d PO-файла"
+msgstr[2] "Импортировано %(count)d PO-файлов"
+msgstr[3] "Импортировано %(count)d PO-файла"
+
+msgid "No translations were imported."
+msgstr "Переводы не были импортированы."
+
+msgid "Skipped files that aren't valid PO files"
+msgstr "Пропущены файлы, не являющиеся корректными файлами PO"
+
+msgid "Skipped files that don't match a translation of this page"
+msgstr "Пропущены файлы, не соответствующие переводу этой страницы"
+
+msgid "Skipped files with a duplicate translation ID"
+msgstr "Пропущены файлы с повторяющимся идентификатором перевода"
+
+msgid "Skipped files for translations that aren't syncing"
+msgstr "Пропущены файлы переводов, которые не синхронизируются"
+
+msgid "Skipped files you don't have permission to edit"
+msgstr "Пропущены файлы, на редактирование которых у вас нет прав"
+
+#, python-format
+msgid ""
+"%(count)d entry did not match this page's current content and was ignored"
+msgid_plural ""
+"%(count)d entries did not match this page's current content and were ignored"
+msgstr[0] ""
+"%(count)d запись не соответствовала текущему содержимому этой страницы и была"
+" пропущена"
+msgstr[1] ""
+"%(count)d записи не соответствовали текущему содержимому этой страницы и были"
+" пропущены"
+msgstr[2] ""
+"%(count)d записей не соответствовали текущему содержимому этой страницы и "
+"были пропущены"
+msgstr[3] ""
+"%(count)d записи не соответствовали текущему содержимому этой страницы и были"
+" пропущены"
 
 msgid "Pages"
 msgstr "Страницы"

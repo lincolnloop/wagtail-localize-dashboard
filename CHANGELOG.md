@@ -1,12 +1,12 @@
 # Changelog
 
-## 0.6.0
+## Unreleased
 
 ### Added
 
 - Page "Manage Translations" view which shows a row with details for each of a
-  page's translations and allows for bulk publishing, unpublishing, and updating
-  synchronization status.
+  page's translations and allows for bulk publishing, unpublishing, downloading
+  PO files, uploading PO files, and updating synchronization status.
 
 ### Changed
 

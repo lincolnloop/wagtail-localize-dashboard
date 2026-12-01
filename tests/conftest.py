@@ -9,8 +9,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from wagtail.models import Locale, Page
+from wagtail_localize.models import Translation, TranslationSource
 
-from tests.helpers import ensure_home_page, ensure_root_page
+from tests.helpers import ensure_home_page, ensure_root_page, give_page_permissions
 from tests.models import SampleSnippet
 from wagtail_localize_dashboard.models import SnippetTranslationProgress
 
@@ -180,3 +181,26 @@ def sample_snippet_de_progress(sample_snippet, sample_snippet_de, locale_de):
         translated_locale=locale_de,
         percent_translated=50,
     )
+
+
+@pytest.fixture
+def translations(test_page_with_translations, locale_de, locale_es, locale_fr):
+    """German and Spanish translations with live pages; French with no page."""
+    source = TranslationSource.objects.get_for_instance(test_page_with_translations)
+    Translation.objects.create(source=source, target_locale=locale_fr)
+    # save_target() would defer publishing to on_commit, which the fixture never runs.
+    Page.objects.filter(
+        translation_key=test_page_with_translations.translation_key,
+        locale__in=(locale_de, locale_es),
+    ).update(live=True)
+    return {
+        translation.target_locale.language_code: translation
+        for translation in Translation.objects.filter(source=source)
+    }
+
+
+@pytest.fixture
+def root_editor(wagtail_user, root_page):
+    """A user who can edit every page, but not publish or unpublish any."""
+    give_page_permissions(wagtail_user, root_page, "change")
+    return wagtail_user

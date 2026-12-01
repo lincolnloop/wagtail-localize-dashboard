@@ -14,6 +14,7 @@ from .views.management import (
     StopSyncingTranslationBulkAction,
     UnpublishTranslationBulkAction,
 )
+from .views.po_files import DownloadPoFilesTranslationBulkAction
 
 
 @hooks.register("register_admin_urls")
@@ -99,5 +100,6 @@ def add_translations_button(buttons, page, user, context=None):
 
 hooks.register("register_bulk_action", PublishTranslationBulkAction)
 hooks.register("register_bulk_action", UnpublishTranslationBulkAction)
+hooks.register("register_bulk_action", DownloadPoFilesTranslationBulkAction)
 hooks.register("register_bulk_action", StopSyncingTranslationBulkAction)
 hooks.register("register_bulk_action", RestartSyncingTranslationBulkAction)

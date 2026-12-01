@@ -1,8 +1,10 @@
+import zipfile
+from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import polib
 import pytest
-from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -13,8 +15,13 @@ from wagtail_localize.models import Translation, TranslationSource
 from tests.helpers import (
     assert_stopped,
     assert_syncing,
+    create_or_replace_page,
+    create_sibling_translation,
+    ensure_home_page,
     give_page_permissions,
     give_submit_translation_permission,
+    messages_of,
+    publish,
     table_row,
     target_of,
     translate_segments,
@@ -37,29 +44,6 @@ def context_items(response, key="items"):
         item["item"] if isinstance(item, dict) else item
         for item in response.context[key]
     ]
-
-
-@pytest.fixture
-def translations(test_page_with_translations, locale_de, locale_es, locale_fr):
-    """German and Spanish translations with live pages; French with no page."""
-    source = TranslationSource.objects.get_for_instance(test_page_with_translations)
-    Translation.objects.create(source=source, target_locale=locale_fr)
-    # save_target() would defer publishing to on_commit, which the fixture never runs.
-    Page.objects.filter(
-        translation_key=test_page_with_translations.translation_key,
-        locale__in=(locale_de, locale_es),
-    ).update(live=True)
-    return {
-        translation.target_locale.language_code: translation
-        for translation in Translation.objects.filter(source=source)
-    }
-
-
-@pytest.fixture
-def root_editor(wagtail_user, root_page):
-    """A user who can edit every page, but not publish or unpublish any."""
-    give_page_permissions(wagtail_user, root_page, "change")
-    return wagtail_user
 
 
 class TestPublishAction:
@@ -146,9 +130,7 @@ class TestPublishAction:
 
         assert response.status_code == 302
         assert response.url == next_url
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            "2 translations have been published"
-        ]
+        assert messages_of(response) == ["2 translations have been published"]
 
     def test_validation_error_skips_only_that_translation_with_error_message(
         self,
@@ -184,7 +166,7 @@ class TestPublishAction:
             )
 
         assert response.status_code == 302
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        assert messages_of(response) == [
             "1 translation has been published",
             "'Test Page' could not be published in German because of validation "
             "errors.",
@@ -243,9 +225,7 @@ class TestPublishAction:
             assert response.status_code == 302
 
         assert target_of(test_page_with_translations, locale_es).title == "Test Page"
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            "1 translation has been published"
-        ]
+        assert messages_of(response) == ["1 translation has been published"]
 
     def test_requires_publish_permission_on_target_page(
         self, wagtail_client, root_editor, translations
@@ -375,9 +355,7 @@ class TestUnpublishAction:
 
         assert response.status_code == 302
         assert response.url == next_url
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            "2 translations have been unpublished"
-        ]
+        assert messages_of(response) == ["2 translations have been unpublished"]
 
     def test_disabled_translation_can_be_unpublished(
         self, admin_client, test_page_with_translations, translations, locale_de
@@ -418,9 +396,7 @@ class TestUnpublishAction:
 
         assert response.status_code == 302
 
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            "1 translation has been unpublished"
-        ]
+        assert messages_of(response) == ["1 translation has been unpublished"]
 
     def test_requires_unpublish_permission_on_target_page(
         self, wagtail_client, root_editor, translations
@@ -630,9 +606,7 @@ class TestSyncingActions:
 
         assert response.status_code == 302
         assert response.url == next_url
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            action.success_messages[count]
-        ]
+        assert messages_of(response) == [action.success_messages[count]]
 
     def test_translation_already_in_resulting_state_is_listed_as_ineligible(
         self, action, admin_client, translations
@@ -663,9 +637,7 @@ class TestSyncingActions:
         assert response.status_code == 302
         translations["es"].refresh_from_db()
         assert translations["es"].enabled is action.end_enabled
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            action.success_messages[1]
-        ]
+        assert messages_of(response) == [action.success_messages[1]]
 
     def test_alias_target_translation_can_be_toggled(
         self, action, admin_client, locale_de, test_page_with_translations, translations
@@ -743,3 +715,237 @@ class TestSyncingActions:
         action.assert_listed_state(
             table_row(response.content.decode(), "German")["Syncing"]
         )
+
+
+def zip_members(response):
+    """The downloaded ZIP's PO files, parsed, by name."""
+    with zipfile.ZipFile(BytesIO(response.content)) as archive:
+        return {
+            name: polib.pofile(archive.read(name).decode())
+            for name in archive.namelist()
+        }
+
+
+def po_entries(po):
+    return [(entry.msgctxt, entry.msgid, entry.msgstr) for entry in po]
+
+
+class TestDownloadPoFilesAction:
+    """Tests for the translation Download PO files action view."""
+
+    @pytest.fixture
+    def es_editor_client(
+        self, locale_es, test_page_with_translations, wagtail_client, wagtail_user
+    ):
+        """Logged in as a user who can edit only the Spanish target page."""
+        give_page_permissions(
+            wagtail_user, target_of(test_page_with_translations, locale_es), "change"
+        )
+        return wagtail_client
+
+    def test_requires_authentication(self, client, translations):
+        response = client.get(
+            bulk_action_url("download_po_files", [translations["de"]])
+        )
+
+        assert response.status_code == 302
+        assert response.url.startswith(reverse("wagtailadmin_login"))
+
+    def test_returns_zip_attachment_named_after_original_page(
+        self, admin_client, translations
+    ):
+        response = admin_client.get(
+            bulk_action_url(
+                "download_po_files", [translations["de"], translations["es"]]
+            )
+        )
+
+        assert response.status_code == 200
+        assert response["Content-Type"] == "application/zip"
+        assert (
+            response["Content-Disposition"]
+            == "attachment; filename=test-page-translations.zip"
+        )
+
+    def test_post_is_not_allowed(self, admin_client, translations):
+        response = admin_client.post(
+            bulk_action_url("download_po_files", [translations["de"]])
+        )
+
+        assert response.status_code == 405
+        assert response.get("Content-Type") != "application/zip"
+
+    def test_zip_contains_a_po_file_per_translation(self, admin_client, translations):
+        response = admin_client.get(
+            bulk_action_url(
+                "download_po_files", [translations["de"], translations["es"]]
+            )
+        )
+
+        assert set(zip_members(response)) == {"test-page-de.po", "test-page-es.po"}
+
+    def test_po_file_contents_match_wagtail_localize_export(
+        self, admin_client, locale_de, translations
+    ):
+        translation = translations["de"]
+        translate_segments(translation.source, locale_de, 1)  # the title
+
+        response = admin_client.get(bulk_action_url("download_po_files", [translation]))
+
+        po = zip_members(response)["test-page-de.po"]
+        assert po.metadata["X-WagtailLocalize-TranslationID"] == str(translation.uuid)
+        assert po_entries(po) == po_entries(translation.export_po())
+        assert ("title", "Test Page", "de Test Page") in po_entries(po)
+
+    @pytest.mark.parametrize(
+        ("selected_codes", "expected_names"),
+        [
+            ([], {"de-test-page-fr.po"}),
+            (["de"], {"test-page-de.po", "de-test-page-fr.po"}),
+        ],
+        ids=["alone", "with-original-source"],
+    )
+    def test_sibling_source_translation_po_file_named_after_its_source(
+        self,
+        admin_client,
+        expected_names,
+        locale_de,
+        locale_fr,
+        selected_codes,
+        test_page_with_translations,
+        translations,
+    ):
+        translate_segments(translations["de"].source, locale_de, 1)  # the title
+        publish(translations["de"])
+        sibling = create_sibling_translation(
+            test_page_with_translations, locale_de, locale_fr
+        )
+        selected = [translations[code] for code in selected_codes] + [sibling]
+
+        response = admin_client.get(bulk_action_url("download_po_files", selected))
+
+        assert (
+            response["Content-Disposition"]
+            == "attachment; filename=test-page-translations.zip"
+        )
+        assert set(zip_members(response)) == expected_names
+
+    def test_po_file_names_are_unique_when_sources_share_a_title(
+        self,
+        admin_client,
+        locale_de,
+        locale_fr,
+        test_page_with_translations,
+        translations,
+    ):
+        publish(translations["fr"])
+        sibling = create_sibling_translation(
+            test_page_with_translations, locale_de, locale_fr
+        )
+
+        response = admin_client.get(
+            bulk_action_url("download_po_files", [translations["fr"], sibling])
+        )
+
+        members = zip_members(response)
+        assert {
+            name: po.metadata["X-WagtailLocalize-TranslationID"]
+            for name, po in members.items()
+        } == {
+            "test-page-en-fr.po": str(translations["fr"].uuid),
+            "test-page-de-fr.po": str(sibling.uuid),
+        }
+
+    def test_only_the_first_pages_translations_are_included(
+        self, admin_client, locale_es, translations
+    ):
+        other_page = create_or_replace_page(ensure_home_page(), "other-page")
+        source, __ = TranslationSource.get_or_create_from_instance(other_page)
+        other_translation = Translation.objects.create(
+            source=source, target_locale=locale_es
+        )
+        other_translation.save_target()
+
+        response = admin_client.get(
+            bulk_action_url(
+                "download_po_files", [translations["de"], other_translation]
+            )
+        )
+
+        assert (
+            response["Content-Disposition"]
+            == "attachment; filename=test-page-translations.zip"
+        )
+        assert set(zip_members(response)) == {"test-page-de.po"}
+
+    @pytest.mark.parametrize(
+        ("client_fixture", "selected_codes", "expected_names"),
+        [
+            ("admin_client", ["de", "fr"], {"test-page-de.po"}),
+            ("es_editor_client", ["de", "es"], {"test-page-es.po"}),
+        ],
+        ids=["no-target-page", "no-edit-permission"],
+    )
+    def test_translations_that_cannot_be_downloaded_are_left_out(
+        self, client_fixture, expected_names, request, selected_codes, translations
+    ):
+        client = request.getfixturevalue(client_fixture)
+
+        response = client.get(
+            bulk_action_url(
+                "download_po_files", [translations[code] for code in selected_codes]
+            )
+        )
+
+        assert set(zip_members(response)) == expected_names
+
+    def test_translations_that_are_not_syncing_are_left_out(
+        self, admin_client, translations
+    ):
+        Translation.objects.filter(pk=translations["de"].pk).update(enabled=False)
+
+        response = admin_client.get(
+            bulk_action_url(
+                "download_po_files", [translations["de"], translations["es"]]
+            )
+        )
+
+        assert set(zip_members(response)) == {"test-page-es.po"}
+
+    def test_only_translations_not_syncing_redirects_with_error(
+        self, admin_client, translations
+    ):
+        Translation.objects.filter(pk=translations["de"].pk).update(enabled=False)
+        next_url = reverse("wagtail_localize_dashboard:manage_translations", args=(1,))
+
+        response = admin_client.get(
+            bulk_action_url("download_po_files", [translations["de"]], next_url)
+        )
+
+        assert response.status_code == 302
+        assert messages_of(response) == [
+            "None of the selected translations can be downloaded."
+        ]
+
+    @pytest.mark.parametrize(
+        ("client_fixture", "selected_code"),
+        [("admin_client", "fr"), ("es_editor_client", "de")],
+        ids=["no-target-page", "no-edit-permission"],
+    )
+    def test_nothing_downloadable_redirects_to_next_with_error(
+        self, client_fixture, request, selected_code, translations
+    ):
+        client = request.getfixturevalue(client_fixture)
+        next_url = reverse("wagtail_localize_dashboard:manage_translations", args=(1,))
+
+        response = client.get(
+            bulk_action_url(
+                "download_po_files", [translations[selected_code]], next_url
+            )
+        )
+
+        assert response.status_code == 302
+        assert response.url == next_url
+        assert messages_of(response) == [
+            "None of the selected translations can be downloaded."
+        ]
