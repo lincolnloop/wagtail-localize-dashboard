@@ -8,6 +8,7 @@ from io import BytesIO
 
 import polib
 from django.contrib import messages
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -171,8 +172,11 @@ class PageTranslationsUploadPoView(
                 to_import.append((po, translation))
 
         ignored = 0
-        for po, translation in to_import:
-            ignored += len(translation.import_po(po, user=user, tool_name="PO File"))
+        with transaction.atomic():
+            for po, translation in to_import:
+                ignored += len(
+                    translation.import_po(po, user=user, tool_name="PO File")
+                )
 
         request = self.request
         if to_import:
