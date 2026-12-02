@@ -6,6 +6,22 @@ set -e
 
 echo "Setting up wagtail-localize-dashboard example..."
 
+# Offer to reset: setup_demo seeds a fresh database and does not clean up
+# after a previous run.
+if [ -f db.sqlite3 ]; then
+    read -r -p "Existing db.sqlite3 found. Delete it and fill with data? [y/N] " reply || reply=""
+    case "$reply" in
+        y | Y | yes | Yes | YES)
+            rm -f db.sqlite3
+            echo "Deleted db.sqlite3."
+            ;;
+        *)
+            echo "Left db.sqlite3 untouched. Nothing was changed."
+            exit 0
+            ;;
+    esac
+fi
+
 # Run migrations
 echo "Running migrations..."
 python manage.py migrate
