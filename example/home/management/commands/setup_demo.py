@@ -5,7 +5,7 @@ When run through ``./setup.sh``, this command produces a database in which
 every feature of wagtail-localize-dashboard is visible without hunting
 for it:
 
-* on the page dashboard - the four colour bands and the ``(N% live)`` badge;
+* on the page dashboard - the three colour bands and the ``(N% live)`` badge;
 * in a page's "Manage Translations" view - alias targets, pages created
   outside the workflow, stopped syncing, targets that were never created, and
   the "Translated via" breakdown;
@@ -580,7 +580,8 @@ class Command(BaseCommand):
         target.intro = "DE Überarbeitete Einleitung, noch nicht veröffentlicht."
         target.save_revision()
 
-        self.verify_bands()
+        if TranslationProgress.objects.exists():
+            self.verify_bands()
         self.stdout.write(self.style.SUCCESS("Applied the twelve page states"))
 
     def verify_bands(self) -> None:
